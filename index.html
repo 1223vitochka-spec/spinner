@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Новорічний Спінер-Барабан</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100vh;
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            overflow-x: hidden;
+            background: radial-gradient(circle at top, #12306b 0%, #09183a 55%, #040b1d 100%);
+            color: #fff;
+        }
+
+        /* Двошаровий фон */
+        #bg-blur, #bg-main, #bg-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+        }
+        #bg-blur {
+            z-index: 0;
+            background-image: url('1.png');
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: cover;
+            filter: blur(18px) brightness(0.65);
+            transform: scale(1.06);
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+        #bg-main {
+            z-index: 1;
+            background-image: url('1.png');
+            background-position: center;
+            background-repeat: no-repeat;
+            background-size: 100% 100%;
+            transition: all 0.3s ease;
+        }
+        #bg-overlay {
+            z-index: 2;
+            background: radial-gradient(circle at center, rgba(6, 16, 40, 0.25) 0%, rgba(4, 10, 28, 0.58) 100%);
+        }
+
+        /* Полотна снігу та конфетті */
+        #snowCanvas, #confettiCanvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        #snowCanvas { z-index: 3; }
+        #confettiCanvas { z-index: 40; }
+
+        /* Святкові кнопки */
+        .spin-btn {
+            background: linear-gradient(180deg, #ffe26a 0%, #ffb703 55%, #f48c06 100%);
+            color: #2b1600;
+            border: 3px solid #fff3b0;
+            box-shadow: 0 10px 28px rgba(244, 140, 6, 0.5), inset 0 3px 6px rgba(255, 255, 255, 0.75);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, background 0.2s ease;
+        }
+        .spin-btn:hover {
+            transform: translateY(-2px) scale(1.03);
+            box-shadow: 0 14px 34px rgba(255, 183, 3, 0.65), inset 0 3px 8px rgba(255, 255, 255, 0.9);
+        }
+        .spin-btn:active {
+            transform: translateY(2px) scale(0.98);
+        }
+        .spin-btn.stop-mode {
+            background: linear-gradient(180deg, #ff6b6b 0%, #e63946 55%, #b5172a 100%);
+            color: #fff;
+            border-color: #ffd6da;
+            box-shadow: 0 10px 28px rgba(230, 57, 70, 0.55), inset 0 3px 6px rgba(255, 255, 255, 0.45);
+        }
+        .spin-btn.stop-mode:hover {
+            box-shadow: 0 14px 34px rgba(230, 57, 70, 0.75), inset 0 3px 8px rgba(255, 255, 255, 0.6);
+        }
+
+        .glass-pill {
+            background: rgba(9, 21, 52, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+
+        .wheel-wrap {
+            position: relative;
+            width: min(92vw, 84vh, 720px);
+            aspect-ratio: 1 / 1;
+        }
+        #wheelCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.55));
+        }
+
+        /* Перемикач режиму фону */
+        select.glass-pill option {
+            background: #0c1b42;
+            color: #fff;
+        }
+
+        /* Анімація появи модального вікна */
+        @keyframes popIn {
+            0% { transform: scale(0.7); opacity: 0; }
+            70% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body class="relative flex flex-col items-center justify-between min-h-screen select-none">
+    <!-- Фонові шари -->
+    <div id="bg-blur"></div>
+    <div id="bg-main"></div>
+    <div id="bg-overlay"></div>
+
+    <!-- Сніг і конфетті -->
+    <canvas id="snowCanvas"></canvas>
+    <canvas id="confettiCanvas"></canvas>
+
+    <!-- Верхня панель керування -->
+    <header class="relative z-20 w-full flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-3 pt-3 pb-2">
+        <button id="musicToggleBtn" class="glass-pill px-3.5 py-2 rounded-full text-sm font-semibold flex items-center gap-2 hover:bg-white/15 transition cursor-pointer">
+            <span id="musicIcon">🎵</span>
+            <span id="musicLabel">Jingle Bells</span>
+        </button>
+
+        <button id="soundToggleBtn" class="glass-pill px-3.5 py-2 rounded-full text-sm font-semibold flex items-center gap-2 hover:bg-white/15 transition cursor-pointer">
+            <span id="soundIcon">🔊</span>
+            <span>Звук</span>
+        </button>
+
+        <button id="editBtn" class="bg-emerald-600/90 hover:bg-emerald-500 border border-emerald-300/40 px-4 py-2 rounded-full text-sm font-bold flex items-center gap-2 shadow-lg transition cursor-pointer">
+            <span>✏️</span>
+            <span>Редагувати список</span>
+            <span id="countBadge" class="bg-black/25 px-2 py-0.5 rounded-full text-xs">32</span>
+        </button>
+
+        <label class="glass-pill px-3.5 py-2 rounded-full text-sm font-semibold flex items-center gap-2 hover:bg-white/15 transition cursor-pointer">
+            <span>🖼️</span>
+            <span>Фон</span>
+            <input id="bgFileInput" type="file" accept="image/*" class="hidden">
+        </label>
+
+        <select id="bgModeSelect" class="glass-pill px-3 py-2 rounded-full text-sm font-semibold outline-none cursor-pointer hover:bg-white/15 transition">
+            <option value="stretch">Розтягнути</option>
+            <option value="cover">Заповнити</option>
+            <option value="contain">Вписати</option>
+        </select>
+    </header>
+
+    <!-- Основна зона: колесо по центру + кнопка запуску праворуч -->
+    <main class="relative z-20 flex-1 w-full px-4 py-2 flex flex-col lg:flex-row items-center justify-center gap-6">
+        <!-- Барабан точно по центру -->
+        <div class="wheel-wrap flex items-center justify-center mx-auto">
+            <canvas id="wheelCanvas"></canvas>
+        </div>
+
+        <!-- Права панель з кнопкою запуску -->
+        <div class="flex flex-col items-center gap-4 min-w-[230px] lg:fixed lg:right-8 xl:right-14 lg:top-1/2 lg:-translate-y-1/2 z-30">
+            <button id="spinBtn" class="spin-btn rounded-full px-10 py-5 text-2xl sm:text-3xl font-black tracking-wide flex items-center justify-center gap-3 cursor-pointer w-full sm:w-auto min-w-[240px]">
+                <span id="spinIcon">🎁</span>
+                <span id="spinLabel">ЗАПУСК</span>
+            </button>
+
+            <label class="glass-pill px-4 py-2.5 rounded-2xl flex items-center gap-3 cursor-pointer text-sm font-medium max-w-[260px] text-left">
+                <input id="removeWinnerCheckbox" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer shrink-0">
+                <span>Видаляти обраних після випадання</span>
+            </label>
+        </div>
+    </main>
+
+    <footer class="relative z-20 pb-2 text-xs text-white/60 text-center">
+        Новорічне колесо фортуни • Зі святами! ❄️
+    </footer>
+
+    <!-- Модальне вікно переможця -->
+    <div id="winnerModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div class="pop-in bg-gradient-to-b from-[#173678] to-[#0a1a3d] border-4 border-amber-300 rounded-3xl p-7 max-w-sm w-full text-center shadow-2xl relative">
+            <div class="text-5xl mb-2">🎉</div>
+            <p class="text-amber-300 text-sm font-bold uppercase tracking-widest mb-1">Випало ім’я</p>
+            <h2 id="winnerNameText" class="text-3xl sm:text-4xl font-black text-white my-3 break-words">Дитина 1</h2>
+            <button id="closeWinnerBtn" class="mt-4 w-full py-3.5 rounded-full bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-black text-lg shadow-lg hover:brightness-110 transition cursor-pointer">
+                Чудово! ✨
+            </button>
+        </div>
+    </div>
+
+    <!-- Модальне вікно редагування списку -->
+    <div id="editModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+        <div class="pop-in bg-gradient-to-b from-[#152d63] to-[#0a1736] border-2 border-white/25 rounded-3xl p-6 max-w-md w-full shadow-2xl">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-xl font-extrabold text-amber-300">Список дітей (по одному в рядку)</h3>
+                <button id="closeEditBtn" class="text-white/70 hover:text-white text-2xl leading-none cursor-pointer">&times;</button>
+            </div>
+            <textarea id="namesTextarea" rows="12" class="w-full rounded-2xl bg-slate-950/70 border border-white/20 p-3 text-sm text-white outline-none focus:border-amber-400 resize-y"></textarea>
+            <div class="flex items-center justify-between gap-3 mt-4">
+                <button id="resetNamesBtn" class="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-sm font-semibold transition cursor-pointer">
+                    Скинути (32)
+                </button>
+                <button id="saveNamesBtn" class="px-6 py-2.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-sm transition cursor-pointer">
+                    Зберегти
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ===== Список дітей =====
+        const DEFAULT_NAMES = Array.from({ length: 32 }, (_, i) => `Дитина ${i + 1}`);
+        let names = [...DEFAULT_NAMES];
+
+        // ===== Кольори секторів (святковий стиль Temu) =====
+        const SECTOR_COLORS = [
+            '#d62828', // червоний
+            '#1b7a3e', // ялинковий зелений
+            '#f4a21d', // золотий
+            '#1d4ed8', // зимовий синій
+            '#fff3d6'  // кремово-білий
+        ];
+
+        // ===== Елементи DOM =====
+        const bgBlur = document.getElementById('bg-blur');
+        const bgMain = document.getElementById('bg-main');
+        const bgFileInput = document.getElementById('bgFileInput');
+        const bgModeSelect = document.getElementById('bgModeSelect');
+
+        const wheelCanvas = document.getElementById('wheelCanvas');
+        const ctx = wheelCanvas.getContext('2d');
+        const snowCanvas = document.getElementById('snowCanvas');
+        const sCtx = snowCanvas.getContext('2d');
+        const confettiCanvas = document.getElementById('confettiCanvas');
+        const cCtx = confettiCanvas.getContext('2d');
+
+        const spinBtn = document.getElementById('spinBtn');
+        const spinIcon = document.getElementById('spinIcon');
+        const spinLabel = document.getElementById('spinLabel');
+        const removeWinnerCheckbox = document.getElementById('removeWinnerCheckbox');
+        const countBadge = document.getElementById('countBadge');
+
+        const musicToggleBtn = document.getElementById('musicToggleBtn');
+        const musicIcon = document.getElementById('musicIcon');
+        const musicLabel = document.getElementById('musicLabel');
+        const soundToggleBtn = document.getElementById('soundToggleBtn');
+        const soundIcon = document.getElementById('soundIcon');
+
+        const winnerModal = document.getElementById('winnerModal');
+        const winnerNameText = document.getElementById('winnerNameText');
+        const closeWinnerBtn = document.getElementById('closeWinnerBtn');
+
+        const editBtn = document.getElementById('editBtn');
+        const editModal = document.getElementById('editModal');
+        const closeEditBtn = document.getElementById('closeEditBtn');
+        const namesTextarea = document.getElementById('namesTextarea');
+        const resetNamesBtn = document.getElementById('resetNamesBtn');
+        const saveNamesBtn = document.getElementById('saveNamesBtn');
+
+        // ===== Стан колеса =====
+        let wheelAngle = 0;         // Поточний кут у радіанах
+        let wheelState = 'idle';    // 'idle' | 'spinning' | 'stopping'
+        let spinSpeed = 10.5;       // Швидкість обертання (рад/с)
+        let stopStartTime = 0;
+        let stopDuration = 1600;    // Швидка плавна зупинка (мс)
+        let stopStartAngle = 0;
+        let stopTargetAngle = 0;
+
+        let lastSectorIndex = -1;
+        let pointerBounce = 0;      // Кут відскоку стрілки
+        let bulbPhase = 0;          // Фаза блимання лампочок
+        let lastFrameTime = performance.now();
+        let soundEnabled = true;
+        let highlightedWinnerIndex = -1;
+        let pendingRemovalIndex = -1;
+
+        // ===== Web Audio API + Jingle Bells =====
+        let audioCtx = null;
+        let musicEnabled = true;
+        let isMusicPlaying = false;
+        let musicTimer = null;
+        let currentNoteIndex = 0;
+
+        function ensureAudio() {
+            if (!audioCtx) {
+                const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                if (AudioContextClass) {
+                    audioCtx = new AudioContextClass();
+                }
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume().catch(() => {});
+            }
+        }
+
+        // Ноти Jingle Bells (частота, тривалість у долях)
+        const JINGLE_BELLS = [
+            [659.25, 1], [659.25, 1], [659.25, 2],
+            [659.25, 1], [659.25, 1], [659.25, 2],
+            [659.25, 1], [783.99, 1], [523.25, 1.5], [587.33, 0.5], [659.25, 4],
+            [698.46, 1], [698.46, 1], [698.46, 1.5], [698.46, 0.5],
+            [698.46, 1], [659.25, 1], [659.25, 1], [659.25, 0.5], [659.25, 0.5],
+            [659.25, 1], [587.33, 1], [587.33, 1], [659.25, 1], [587.33, 2], [783.99, 2],
+
+            [659.25, 1], [659.25, 1], [659.25, 2],
+            [659.25, 1], [659.25, 1], [659.25, 2],
+            [659.25, 1], [783.99, 1], [523.25, 1.5], [587.33, 0.5], [659.25, 4],
+            [698.46, 1], [698.46, 1], [698.46, 1.5], [698.46, 0.5],
+            [698.46, 1], [659.25, 1], [659.25, 1], [659.25, 0.5], [659.25, 0.5],
+            [783.99, 1], [783.99, 1], [698.46, 1], [587.33, 1], [523.25, 4]
+        ];
+
+        function playBellNote(freq, durSec) {
+            if (!audioCtx || freq <= 0) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const overtone = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now);
+            overtone.type = 'sine';
+            overtone.frequency.setValueAtTime(freq * 2, now);
+
+            gain.gain.setValueAtTime(0.001, now);
+            gain.gain.exponentialRampToValueAtTime(0.11, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.08, durSec * 0.95));
+
+            const overGain = audioCtx.createGain();
+            overGain.gain.setValueAtTime(0.04, now);
+            overGain.gain.exponentialRampToValueAtTime(0.001, now + Math.max(0.06, durSec * 0.6));
+
+            osc.connect(gain);
+            overtone.connect(overGain);
+            overGain.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            osc.start(now);
+            overtone.start(now);
+            osc.stop(now + durSec + 0.02);
+            overtone.stop(now + durSec + 0.02);
+        }
+
+        function scheduleNextNote() {
+            if (!isMusicPlaying || !musicEnabled) return;
+            const beatMs = 230;
+            const [freq, beats] = JINGLE_BELLS[currentNoteIndex];
+            const durMs = beats * beatMs;
+            playBellNote(freq, durMs / 1000);
+            currentNoteIndex = (currentNoteIndex + 1) % JINGLE_BELLS.length;
+            musicTimer = setTimeout(scheduleNextNote, durMs);
+        }
+
+        function startJingleBells() {
+            ensureAudio();
+            if (musicTimer) {
+                clearTimeout(musicTimer);
+                musicTimer = null;
+            }
+            if (!musicEnabled) return;
+            isMusicPlaying = true;
+            scheduleNextNote();
+            updateMusicUI();
+        }
+
+        function stopJingleBells() {
+            isMusicPlaying = false;
+            if (musicTimer) {
+                clearTimeout(musicTimer);
+                musicTimer = null;
+            }
+            updateMusicUI();
+        }
+
+        function updateMusicUI() {
+            if (musicEnabled) {
+                musicIcon.textContent = isMusicPlaying ? '🎶' : '🎵';
+                musicToggleBtn.classList.remove('opacity-60');
+            } else {
+                musicIcon.textContent = '🔇';
+                musicToggleBtn.classList.add('opacity-60');
+            }
+        }
+
+        function playTickSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(920, now);
+            osc.frequency.exponentialRampToValueAtTime(420, now + 0.035);
+            gain.gain.setValueAtTime(0.06, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.04);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + 0.045);
+        }
+
+        function playWinSound() {
+            if (!soundEnabled || !audioCtx) return;
+            const notes = [523.25, 659.25, 783.99, 1046.5];
+            notes.forEach((f, i) => {
+                setTimeout(() => playBellNote(f, 0.45), i * 110);
+            });
+        }
+
+        // ===== Режим фону =====
+        function applyBgMode(mode) {
+            if (mode === 'stretch') {
+                bgMain.style.backgroundSize = '100% 100%';
+                bgBlur.style.opacity = '0';
+            } else if (mode === 'cover') {
+                bgMain.style.backgroundSize = 'cover';
+                bgBlur.style.opacity = '0';
+            } else {
+                bgMain.style.backgroundSize = 'contain';
+                bgBlur.style.opacity = '1';
+            }
+            try {
+                localStorage.setItem('ny_spinner_bg_mode', mode);
+            } catch (_) {}
+        }
+
+        const savedBgMode = (() => {
+            try { return localStorage.getItem('ny_spinner_bg_mode') || 'stretch'; } catch (_) { return 'stretch'; }
+        })();
+        bgModeSelect.value = savedBgMode;
+        applyBgMode(savedBgMode);
+
+        bgModeSelect.addEventListener('change', (e) => applyBgMode(e.target.value));
+
+        bgFileInput.addEventListener('change', (e) => {
+            const file = e.target.files && e.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            bgMain.style.backgroundImage = `url("${url}")`;
+            bgBlur.style.backgroundImage = `url("${url}")`;
+        });
+
+        // ===== Розміри Canvas =====
+        function resizeAllCanvases() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const rect = wheelCanvas.getBoundingClientRect();
+            const size = Math.max(220, Math.round(rect.width));
+            wheelCanvas.width = size * dpr;
+            wheelCanvas.height = size * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+            snowCanvas.width = window.innerWidth;
+            snowCanvas.height = window.innerHeight;
+            confettiCanvas.width = window.innerWidth;
+            confettiCanvas.height = window.innerHeight;
+
+            drawWheel();
+        }
+        window.addEventListener('resize', resizeAllCanvases);
+
+        // ===== Малювання колеса =====
+        function getPointerIndex() {
+            const count = names.length;
+            if (count === 0) return -1;
+            const slice = (Math.PI * 2) / count;
+            // Стрілка зверху (-PI/2)
+            let rel = (-Math.PI / 2 - wheelAngle) % (Math.PI * 2);
+            if (rel < 0) rel += Math.PI * 2;
+            return Math.floor(rel / slice) % count;
+        }
+
+        function drawWheel() {
+            const size = wheelCanvas.getBoundingClientRect().width;
+            if (size <= 0) return;
+            const cx = size / 2;
+            const cy = size / 2;
+            const outerR = size * 0.465;
+            const innerR = size * 0.415;
+
+            ctx.clearRect(0, 0, size, size);
+
+            // Золотий обідок
+            const rimGrad = ctx.createRadialGradient(cx, cy, innerR, cx, cy, outerR);
+            rimGrad.addColorStop(0, '#a35d00');
+            rimGrad.addColorStop(0.35, '#ffd166');
+            rimGrad.addColorStop(0.7, '#f59e0b');
+            rimGrad.addColorStop(1, '#78350f');
+            ctx.beginPath();
+            ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+            ctx.fillStyle = rimGrad;
+            ctx.fill();
+
+            const count = names.length;
+            if (count > 0) {
+                const slice = (Math.PI * 2) / count;
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.rotate(wheelAngle);
+
+                for (let i = 0; i < count; i++) {
+                    const start = i * slice;
+                    const end = start + slice;
+                    const color = SECTOR_COLORS[i % SECTOR_COLORS.length];
+
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, innerR, start, end);
+                    ctx.closePath();
+                    ctx.fillStyle = i === highlightedWinnerIndex ? '#ffe066' : color;
+                    ctx.fill();
+                    ctx.lineWidth = count > 24 ? 1.2 : 2;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
+                    ctx.stroke();
+
+                    // Текст імені
+                    ctx.save();
+                    ctx.rotate(start + slice / 2);
+                    ctx.textAlign = 'right';
+                    ctx.textBaseline = 'middle';
+
+                    const isLight = color === '#fff3d6' || color === '#f4a21d' || i === highlightedWinnerIndex;
+                    ctx.fillStyle = isLight ? '#1e293b' : '#ffffff';
+
+                    let fontSize = count > 28 ? size * 0.0255 : count > 16 ? size * 0.031 : size * 0.04;
+                    fontSize = Math.max(9, Math.min(18, fontSize));
+                    ctx.font = `700 ${fontSize}px Inter, sans-serif`;
+
+                    const label = names[i].length > 16 ? names[i].slice(0, 15) + '…' : names[i];
+                    ctx.fillText(label, innerR - size * 0.026, 0);
+                    ctx.restore();
+                }
+
+                ctx.restore();
+            } else {
+                ctx.beginPath();
+                ctx.arc(cx, cy, innerR, 0, Math.PI * 2);
+                ctx.fillStyle = '#0f172a';
+                ctx.fill();
+                ctx.fillStyle = '#ffd166';
+                ctx.font = '700 18px Inter, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('Список порожній', cx, cy);
+            }
+
+            // Мерехтливі лампочки по контуру
+            const bulbCount = 24;
+            const bulbR = (outerR + innerR) / 2;
+            for (let i = 0; i < bulbCount; i++) {
+                const a = (i / bulbCount) * Math.PI * 2 - Math.PI / 2;
+                const bx = cx + Math.cos(a) * bulbR;
+                const by = cy + Math.sin(a) * bulbR;
+                const isOn = (Math.floor(bulbPhase) + i) % 2 === 0;
+
+                ctx.beginPath();
+                ctx.arc(bx, by, size * 0.011, 0, Math.PI * 2);
+                if (isOn) {
+                    ctx.fillStyle = '#fff9db';
+                    ctx.shadowColor = '#ffd43b';
+                    ctx.shadowBlur = 10;
+                } else {
+                    ctx.fillStyle = '#b45309';
+                    ctx.shadowBlur = 0;
+                }
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            // Центральний медальйон
+            const hubR = size * 0.095;
+            const hubGrad = ctx.createRadialGradient(cx - hubR * 0.25, cy - hubR * 0.25, hubR * 0.1, cx, cy, hubR);
+            hubGrad.addColorStop(0, '#fff3b0');
+            hubGrad.addColorStop(0.5, '#f59e0b');
+            hubGrad.addColorStop(1, '#92400e');
+            ctx.beginPath();
+            ctx.arc(cx, cy, hubR, 0, Math.PI * 2);
+            ctx.fillStyle = hubGrad;
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#fff3b0';
+            ctx.stroke();
+
+            ctx.font = `${Math.round(hubR * 0.95)}px sans-serif`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = '#fff';
+            ctx.fillText('❄️', cx, cy + 1);
+
+            // Стрілка зверху
+            ctx.save();
+            ctx.translate(cx, cy - outerR + size * 0.005);
+            ctx.rotate(pointerBounce);
+            ctx.beginPath();
+            ctx.moveTo(0, size * 0.072);
+            ctx.lineTo(-size * 0.036, -size * 0.018);
+            ctx.quadraticCurveTo(0, -size * 0.038, size * 0.036, -size * 0.018);
+            ctx.closePath();
+            ctx.fillStyle = '#e63946';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#ffe066';
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(0, -size * 0.004, size * 0.011, 0, Math.PI * 2);
+            ctx.fillStyle = '#ffe066';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // ===== Сніг =====
+        const snowflakes = Array.from({ length: 65 }, () => ({
+            x: Math.random() * window.innerWidth,
+            y: Math.random() * window.innerHeight,
+            r: 1.5 + Math.random() * 3.2,
+            s: 0.6 + Math.random() * 1.4,
+            w: Math.random() * Math.PI * 2
+        }));
+
+        function updateSnow() {
+            sCtx.clearRect(0, 0, snowCanvas.width, snowCanvas.height);
+            sCtx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+            for (const f of snowflakes) {
+                f.y += f.s;
+                f.w += 0.015;
+                f.x += Math.sin(f.w) * 0.6;
+                if (f.y > snowCanvas.height + 5) {
+                    f.y = -5;
+                    f.x = Math.random() * snowCanvas.width;
+                }
+                sCtx.beginPath();
+                sCtx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                sCtx.fill();
+            }
+        }
+
+        // ===== Конфетті =====
+        let confetti = [];
+        function launchConfetti() {
+            const colors = ['#ff595e', '#ffca3a', '#8ac926', '#1982c4', '#ffffff', '#ffd166'];
+            confetti = Array.from({ length: 120 }, () => ({
+                x: window.innerWidth / 2 + (Math.random() - 0.5) * 160,
+                y: window.innerHeight * 0.42,
+                vx: (Math.random() - 0.5) * 13,
+                vy: -8 - Math.random() * 9,
+                size: 5 + Math.random() * 7,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                rot: Math.random() * Math.PI * 2,
+                vr: (Math.random() - 0.5) * 0.25,
+                life: 1
+            }));
+        }
+
+        function updateConfetti() {
+            cCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
+            if (confetti.length === 0) return;
+            for (let i = confetti.length - 1; i >= 0; i--) {
+                const p = confetti[i];
+                p.vy += 0.28;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.rot += p.vr;
+                p.life -= 0.008;
+                if (p.life <= 0 || p.y > confettiCanvas.height + 20) {
+                    confetti.splice(i, 1);
+                    continue;
+                }
+                cCtx.save();
+                cCtx.globalAlpha = Math.max(0, p.life);
+                cCtx.translate(p.x, p.y);
+                cCtx.rotate(p.rot);
+                cCtx.fillStyle = p.color;
+                cCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+                cCtx.restore();
+            }
+        }
+
+        // ===== Модальне вікно переможця та видалення =====
+        function showWinnerModal(index) {
+            if (index < 0 || index >= names.length) return;
+            stopJingleBells();
+            highlightedWinnerIndex = index;
+            pendingRemovalIndex = index;
+            winnerNameText.textContent = names[index];
+            winnerModal.classList.remove('hidden');
+            winnerModal.classList.add('flex');
+            playWinSound();
+            launchConfetti();
+            drawWheel();
+        }
+
+        function removePendingWinnerIfNeeded() {
+            if (removeWinnerCheckbox.checked && pendingRemovalIndex >= 0 && pendingRemovalIndex < names.length) {
+                names.splice(pendingRemovalIndex, 1);
+                pendingRemovalIndex = -1;
+                highlightedWinnerIndex = -1;
+                if (countBadge) countBadge.textContent = names.length;
+                drawWheel();
+            }
+        }
+
+        function updateSpinButtonUI() {
+            if (wheelState === 'spinning') {
+                spinBtn.classList.add('stop-mode');
+                spinIcon.textContent = '⏹️';
+                spinLabel.textContent = 'ЗУПИНИТИ';
+                spinBtn.disabled = false;
+            } else if (wheelState === 'stopping') {
+                spinBtn.classList.add('stop-mode');
+                spinIcon.textContent = '⏳';
+                spinLabel.textContent = 'ЗУПИНЯЄТЬСЯ…';
+                spinBtn.disabled = true;
+            } else {
+                spinBtn.classList.remove('stop-mode');
+                spinIcon.textContent = '🎁';
+                spinLabel.textContent = 'ЗАПУСК';
+                spinBtn.disabled = false;
+            }
+        }
+
+        function handleSpinClick() {
+            if (names.length === 0) return;
+            ensureAudio();
+
+            if (wheelState === 'idle') {
+                removePendingWinnerIfNeeded();
+                if (names.length === 0) return;
+                // Продовжуємо Jingle Bells з того місця, де зупинилися
+                if (musicEnabled && !isMusicPlaying) {
+                    startJingleBells();
+                }
+                highlightedWinnerIndex = -1;
+                wheelState = 'spinning';
+                updateSpinButtonUI();
+            } else if (wheelState === 'spinning') {
+                // Швидка плавна зупинка (~1.4–1.85 с)
+                wheelState = 'stopping';
+                stopStartTime = performance.now();
+                stopDuration = 1400 + Math.random() * 450;
+                stopStartAngle = wheelAngle;
+                const extraTurns = 1.15 + Math.random() * 0.75;
+                stopTargetAngle = wheelAngle + extraTurns * Math.PI * 2;
+                updateSpinButtonUI();
+            }
+        }
+
+        // ===== Головний цикл анімації =====
+        function animate(now) {
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            bulbPhase += dt * (wheelState === 'spinning' ? 8 : 3);
+
+            if (wheelState === 'spinning') {
+                wheelAngle += spinSpeed * dt;
+            } else if (wheelState === 'stopping') {
+                const elapsed = now - stopStartTime;
+                const t = Math.min(1, elapsed / stopDuration);
+                const ease = 1 - Math.pow(1 - t, 3);
+                wheelAngle = stopStartAngle + (stopTargetAngle - stopStartAngle) * ease;
+
+                if (t >= 1) {
+                    wheelState = 'idle';
+                    updateSpinButtonUI();
+                    const winnerIdx = getPointerIndex();
+                    showWinnerModal(winnerIdx);
+                }
+            }
+
+            // Перевірка перетину сектора для клацання стрілки
+            const currentIdx = getPointerIndex();
+            if (currentIdx !== lastSectorIndex && wheelState !== 'idle') {
+                lastSectorIndex = currentIdx;
+                pointerBounce = -0.28;
+                playTickSound();
+            }
+            pointerBounce *= 0.82;
+
+            drawWheel();
+            updateSnow();
+            updateConfetti();
+            requestAnimationFrame(animate);
+        }
+
+        // ===== Обробники подій =====
+        spinBtn.addEventListener('click', handleSpinClick);
+
+        musicToggleBtn.addEventListener('click', () => {
+            ensureAudio();
+            musicEnabled = !musicEnabled;
+            if (musicEnabled) {
+                if (wheelState !== 'idle') {
+                    startJingleBells();
+                } else {
+                    updateMusicUI();
+                }
+            } else {
+                stopJingleBells();
+            }
+        });
+
+        soundToggleBtn.addEventListener('click', () => {
+            soundEnabled = !soundEnabled;
+            soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+            soundToggleBtn.classList.toggle('opacity-60', !soundEnabled);
+        });
+
+        closeWinnerBtn.addEventListener('click', () => {
+            winnerModal.classList.add('hidden');
+            winnerModal.classList.remove('flex');
+            removePendingWinnerIfNeeded();
+        });
+
+        editBtn.addEventListener('click', () => {
+            removePendingWinnerIfNeeded();
+            namesTextarea.value = names.join('\n');
+            editModal.classList.remove('hidden');
+            editModal.classList.add('flex');
+        });
+
+        closeEditBtn.addEventListener('click', () => {
+            editModal.classList.add('hidden');
+            editModal.classList.remove('flex');
+        });
+
+        resetNamesBtn.addEventListener('click', () => {
+            namesTextarea.value = DEFAULT_NAMES.join('\n');
+        });
+
+        saveNamesBtn.addEventListener('click', () => {
+            const parsed = namesTextarea.value
+                .split('\n')
+                .map(s => s.trim())
+                .filter(s => s.length > 0);
+            if (parsed.length > 0) {
+                names = parsed;
+                highlightedWinnerIndex = -1;
+                pendingRemovalIndex = -1;
+                if (countBadge) countBadge.textContent = names.length;
+                drawWheel();
+                editModal.classList.add('hidden');
+                editModal.classList.remove('flex');
+            }
+        });
+
+        window.onload = function () {
+            if (countBadge) countBadge.textContent = names.length;
+            updateMusicUI();
+            resizeAllCanvases();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
